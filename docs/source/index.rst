@@ -9,7 +9,7 @@ Welcome to beaconrunner's documentation!
 .. toctree::
    :caption: Contents:
 
-   brlib
+   simulator
    BRValidator
    validators
 
