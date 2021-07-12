@@ -1,4 +1,4 @@
-# v1_1_0_alpha_5_pr2453
+# v1_1_0_alpha_7
 
 from lru import LRU
 from dataclasses import (
@@ -6,10 +6,9 @@ from dataclasses import (
     field,
 )
 from typing import (
-    Any, Callable, Dict, Set, Sequence, Tuple, Optional, TypeVar
+    Any, Callable, Dict, Set, Sequence, Tuple, Optional, TypeVar, NamedTuple
 )
 
-from eth2spec.config.config_util import apply_constants_config
 from eth2spec.utils.ssz.ssz_impl import hash_tree_root, copy, uint_to_bytes
 from eth2spec.utils.ssz.ssz_typing import (
     View, boolean, Container, List, Vector, uint8, uint32, uint64,
@@ -18,11 +17,20 @@ from eth2spec.utils.ssz.ssz_typing import Bitvector  # noqa: F401
 from eth2spec.utils import bls
 from eth2spec.utils.hash_function import hash
 
+
+from typing import NewType, Union
+
+# from eth2spec.phase0 import mainnet as phase0
+from eth2spec.utils.ssz.ssz_typing import Path
+
 SSZObject = TypeVar('SSZObject', bound=View)
-CONFIG_NAME = 'mainnet'
 
 
-fork = 'phase0'
+SSZVariableName = str
+GeneralizedIndex = NewType('GeneralizedIndex', int)
+
+
+fork = 'altair'
 
 
 class Slot(uint64):
@@ -77,6 +85,10 @@ class BLSSignature(Bytes96):
     pass
 
 
+class Ether(uint64):
+    pass
+
+
 class ParticipationFlags(uint8):
     pass
 
@@ -93,6 +105,10 @@ def floorlog2(x: int) -> uint64:
     return uint64(x.bit_length() - 1)
 
 
+FINALIZED_ROOT_INDEX = GeneralizedIndex(105)
+NEXT_SYNC_COMMITTEE_INDEX = GeneralizedIndex(55)
+
+# Constant vars
 GENESIS_SLOT = Slot(0)
 GENESIS_EPOCH = Epoch(0)
 FAR_FUTURE_EPOCH = Epoch(2**64 - 1)
@@ -100,52 +116,8 @@ BASE_REWARDS_PER_EPOCH = uint64(4)
 DEPOSIT_CONTRACT_TREE_DEPTH = uint64(2**5)
 JUSTIFICATION_BITS_LENGTH = uint64(4)
 ENDIANNESS = 'little'
-ETH1_FOLLOW_DISTANCE = uint64(2**11)
-MAX_COMMITTEES_PER_SLOT = uint64(2**6)
-TARGET_COMMITTEE_SIZE = uint64(2**7)
-MAX_VALIDATORS_PER_COMMITTEE = uint64(2**11)
-MIN_PER_EPOCH_CHURN_LIMIT = uint64(2**2)
-CHURN_LIMIT_QUOTIENT = uint64(2**16)
-SHUFFLE_ROUND_COUNT = uint64(90)
-MIN_GENESIS_ACTIVE_VALIDATOR_COUNT = uint64(2**14)
-MIN_GENESIS_TIME = uint64(1606824000)
-HYSTERESIS_QUOTIENT = uint64(4)
-HYSTERESIS_DOWNWARD_MULTIPLIER = uint64(1)
-HYSTERESIS_UPWARD_MULTIPLIER = uint64(5)
-MIN_DEPOSIT_AMOUNT = Gwei(2**0 * 10**9)
-MAX_EFFECTIVE_BALANCE = Gwei(2**5 * 10**9)
-EJECTION_BALANCE = Gwei(2**4 * 10**9)
-EFFECTIVE_BALANCE_INCREMENT = Gwei(2**0 * 10**9)
-GENESIS_FORK_VERSION = Version('0x00000000')
 BLS_WITHDRAWAL_PREFIX = Bytes1('0x00')
 ETH1_ADDRESS_WITHDRAWAL_PREFIX = Bytes1('0x01')
-GENESIS_DELAY = uint64(604800)
-SECONDS_PER_SLOT = uint64(12)
-SECONDS_PER_ETH1_BLOCK = uint64(14)
-MIN_ATTESTATION_INCLUSION_DELAY = uint64(2**0)
-SLOTS_PER_EPOCH = uint64(2**5)
-MIN_SEED_LOOKAHEAD = uint64(2**0)
-MAX_SEED_LOOKAHEAD = uint64(2**2)
-MIN_EPOCHS_TO_INACTIVITY_PENALTY = uint64(2**2)
-EPOCHS_PER_ETH1_VOTING_PERIOD = uint64(2**6)
-SLOTS_PER_HISTORICAL_ROOT = uint64(2**13)
-MIN_VALIDATOR_WITHDRAWABILITY_DELAY = uint64(2**8)
-SHARD_COMMITTEE_PERIOD = uint64(2**8)
-EPOCHS_PER_HISTORICAL_VECTOR = uint64(2**16)
-EPOCHS_PER_SLASHINGS_VECTOR = uint64(2**13)
-HISTORICAL_ROOTS_LIMIT = uint64(2**24)
-VALIDATOR_REGISTRY_LIMIT = uint64(2**40)
-BASE_REWARD_FACTOR = uint64(2**6)
-WHISTLEBLOWER_REWARD_QUOTIENT = uint64(2**9)
-PROPOSER_REWARD_QUOTIENT = uint64(2**3)
-INACTIVITY_PENALTY_QUOTIENT = uint64(2**26)
-MIN_SLASHING_PENALTY_QUOTIENT = uint64(2**7)
-PROPORTIONAL_SLASHING_MULTIPLIER = uint64(1)
-MAX_PROPOSER_SLASHINGS = 2**4
-MAX_ATTESTER_SLASHINGS = 2**1
-MAX_ATTESTATIONS = 2**7
-MAX_DEPOSITS = 2**4
-MAX_VOLUNTARY_EXITS = 2**4
 DOMAIN_BEACON_PROPOSER = DomainType('0x00000000')
 DOMAIN_BEACON_ATTESTER = DomainType('0x01000000')
 DOMAIN_RANDAO = DomainType('0x02000000')
@@ -153,11 +125,12 @@ DOMAIN_DEPOSIT = DomainType('0x03000000')
 DOMAIN_VOLUNTARY_EXIT = DomainType('0x04000000')
 DOMAIN_SELECTION_PROOF = DomainType('0x05000000')
 DOMAIN_AGGREGATE_AND_PROOF = DomainType('0x06000000')
-SAFE_SLOTS_TO_UPDATE_JUSTIFIED = 2**3
 TARGET_AGGREGATORS_PER_COMMITTEE = 2**4
 RANDOM_SUBNETS_PER_VALIDATOR = 2**0
 EPOCHS_PER_RANDOM_SUBNET_SUBSCRIPTION = 2**8
 ATTESTATION_SUBNET_COUNT = 64
+ETH_TO_GWEI = uint64(10**9)
+SAFETY_DECAY = uint64(10)
 TIMELY_SOURCE_FLAG_INDEX = 0
 TIMELY_TARGET_FLAG_INDEX = 1
 TIMELY_HEAD_FLAG_INDEX = 2
@@ -167,25 +140,95 @@ TIMELY_HEAD_WEIGHT = uint64(14)
 SYNC_REWARD_WEIGHT = uint64(2)
 PROPOSER_WEIGHT = uint64(8)
 WEIGHT_DENOMINATOR = uint64(64)
-G2_POINT_AT_INFINITY = BLSSignature(b'\xc0' + b'\x00' * 95)
-PARTICIPATION_FLAG_WEIGHTS = [TIMELY_SOURCE_WEIGHT, TIMELY_TARGET_WEIGHT, TIMELY_HEAD_WEIGHT]
-INACTIVITY_PENALTY_QUOTIENT_ALTAIR = uint64(3 * 2**24)
-MIN_SLASHING_PENALTY_QUOTIENT_ALTAIR = uint64(2**6)
-PROPORTIONAL_SLASHING_MULTIPLIER_ALTAIR = uint64(2)
-SYNC_COMMITTEE_SIZE = uint64(2**9)
-EPOCHS_PER_SYNC_COMMITTEE_PERIOD = uint64(2**9)
-INACTIVITY_SCORE_BIAS = uint64(4)
-INACTIVITY_SCORE_RECOVERY_RATE = uint64(16)
 DOMAIN_SYNC_COMMITTEE = DomainType('0x07000000')
 DOMAIN_SYNC_COMMITTEE_SELECTION_PROOF = DomainType('0x08000000')
 DOMAIN_CONTRIBUTION_AND_PROOF = DomainType('0x09000000')
-TARGET_AGGREGATORS_PER_SYNC_SUBCOMMITTEE = 2**2
-SYNC_COMMITTEE_SUBNET_COUNT = 4
-ALTAIR_FORK_VERSION = Version('0x01000000')
-ALTAIR_FORK_EPOCH = Epoch(18446744073709551615)
+PARTICIPATION_FLAG_WEIGHTS = [TIMELY_SOURCE_WEIGHT, TIMELY_TARGET_WEIGHT, TIMELY_HEAD_WEIGHT]
+G2_POINT_AT_INFINITY = BLSSignature(b'\xc0' + b'\x00' * 95)
+TARGET_AGGREGATORS_PER_SYNC_SUBCOMMITTEE = 2
+SYNC_COMMITTEE_SUBNET_COUNT = 2
+
+# Preset vars
+MAX_COMMITTEES_PER_SLOT = uint64(64)
+TARGET_COMMITTEE_SIZE = uint64(128)
+MAX_VALIDATORS_PER_COMMITTEE = uint64(2048)
+SHUFFLE_ROUND_COUNT = uint64(90)
+HYSTERESIS_QUOTIENT = uint64(4)
+HYSTERESIS_DOWNWARD_MULTIPLIER = uint64(1)
+HYSTERESIS_UPWARD_MULTIPLIER = uint64(5)
+MIN_DEPOSIT_AMOUNT = Gwei(1000000000)
+MAX_EFFECTIVE_BALANCE = Gwei(32000000000)
+EFFECTIVE_BALANCE_INCREMENT = Gwei(1000000000)
+MIN_ATTESTATION_INCLUSION_DELAY = uint64(1)
+SLOTS_PER_EPOCH = uint64(4)
+MIN_SEED_LOOKAHEAD = uint64(1)
+MAX_SEED_LOOKAHEAD = uint64(4)
+MIN_EPOCHS_TO_INACTIVITY_PENALTY = uint64(4)
+EPOCHS_PER_ETH1_VOTING_PERIOD = uint64(4)
+SLOTS_PER_HISTORICAL_ROOT = uint64(128)
+EPOCHS_PER_HISTORICAL_VECTOR = uint64(128)
+EPOCHS_PER_SLASHINGS_VECTOR = uint64(128)
+HISTORICAL_ROOTS_LIMIT = uint64(1024)
+VALIDATOR_REGISTRY_LIMIT = uint64(128)
+BASE_REWARD_FACTOR = uint64(64)
+WHISTLEBLOWER_REWARD_QUOTIENT = uint64(512)
+PROPOSER_REWARD_QUOTIENT = uint64(8)
+INACTIVITY_PENALTY_QUOTIENT = uint64(67108864)
+MIN_SLASHING_PENALTY_QUOTIENT = uint64(128)
+PROPORTIONAL_SLASHING_MULTIPLIER = uint64(1)
+MAX_PROPOSER_SLASHINGS = 16
+MAX_ATTESTER_SLASHINGS = 2
+MAX_ATTESTATIONS = 128
+MAX_DEPOSITS = 16
+MAX_VOLUNTARY_EXITS = 16
+SAFE_SLOTS_TO_UPDATE_JUSTIFIED = 8
+INACTIVITY_PENALTY_QUOTIENT_ALTAIR = uint64(50331648)
+MIN_SLASHING_PENALTY_QUOTIENT_ALTAIR = uint64(64)
+PROPORTIONAL_SLASHING_MULTIPLIER_ALTAIR = uint64(2)
+SYNC_COMMITTEE_SIZE = uint64(4)
+EPOCHS_PER_SYNC_COMMITTEE_PERIOD = uint64(256)
+MIN_SYNC_COMMITTEE_PARTICIPANTS = 1
 
 
-apply_constants_config(globals())
+class Configuration(NamedTuple):
+    PRESET_BASE: str
+    MIN_GENESIS_ACTIVE_VALIDATOR_COUNT: uint64
+    MIN_GENESIS_TIME: uint64
+    GENESIS_FORK_VERSION: Version
+    GENESIS_DELAY: uint64
+    SECONDS_PER_SLOT: uint64
+    SECONDS_PER_ETH1_BLOCK: uint64
+    MIN_VALIDATOR_WITHDRAWABILITY_DELAY: uint64
+    SHARD_COMMITTEE_PERIOD: uint64
+    ETH1_FOLLOW_DISTANCE: uint64
+    EJECTION_BALANCE: Gwei
+    MIN_PER_EPOCH_CHURN_LIMIT: uint64
+    CHURN_LIMIT_QUOTIENT: uint64
+    INACTIVITY_SCORE_BIAS: uint64
+    INACTIVITY_SCORE_RECOVERY_RATE: uint64
+    ALTAIR_FORK_VERSION: Version
+    ALTAIR_FORK_EPOCH: Epoch
+
+
+config = Configuration(
+    PRESET_BASE="mainnet",
+    MIN_GENESIS_ACTIVE_VALIDATOR_COUNT=uint64(16384),
+    MIN_GENESIS_TIME=uint64(1606824000),
+    GENESIS_FORK_VERSION=Version('0x00000000'),
+    GENESIS_DELAY=uint64(604800),
+    SECONDS_PER_SLOT=uint64(12),
+    SECONDS_PER_ETH1_BLOCK=uint64(14),
+    MIN_VALIDATOR_WITHDRAWABILITY_DELAY=uint64(256),
+    SHARD_COMMITTEE_PERIOD=uint64(256),
+    ETH1_FOLLOW_DISTANCE=uint64(2048),
+    EJECTION_BALANCE=Gwei(16000000000),
+    MIN_PER_EPOCH_CHURN_LIMIT=uint64(4),
+    CHURN_LIMIT_QUOTIENT=uint64(65536),
+    INACTIVITY_SCORE_BIAS=uint64(4),
+    INACTIVITY_SCORE_RECOVERY_RATE=uint64(16),
+    ALTAIR_FORK_VERSION=Version('0x01000000'),
+    ALTAIR_FORK_EPOCH=Epoch(18446744073709551615),
+)
 
 
 class Fork(Container):
@@ -345,8 +388,7 @@ class BeaconBlockBody(Container):
     attestations: List[Attestation, MAX_ATTESTATIONS]
     deposits: List[Deposit, MAX_DEPOSITS]
     voluntary_exits: List[SignedVoluntaryExit, MAX_VOLUNTARY_EXITS]
-    # [New in Altair]
-    sync_aggregate: SyncAggregate
+    sync_aggregate: SyncAggregate  # [New in Altair]
 
 
 class BeaconBlock(Container):
@@ -404,7 +446,7 @@ class BeaconState(Container):
     next_sync_committee: SyncCommittee  # [New in Altair]
 
 
-class SyncCommitteeSignature(Container):
+class SyncCommitteeMessage(Container):
     # Slot to which this contribution pertains
     slot: Slot
     # Block root for this signature
@@ -445,6 +487,30 @@ class SyncAggregatorSelectionData(Container):
     subcommittee_index: uint64
 
 
+class LightClientSnapshot(Container):
+    # Beacon block header
+    header: BeaconBlockHeader
+    # Sync committees corresponding to the header
+    current_sync_committee: SyncCommittee
+    next_sync_committee: SyncCommittee
+
+
+class LightClientUpdate(Container):
+    # Update beacon block header
+    header: BeaconBlockHeader
+    # Next sync committee corresponding to the header
+    next_sync_committee: SyncCommittee
+    next_sync_committee_branch: Vector[Bytes32, floorlog2(NEXT_SYNC_COMMITTEE_INDEX)]
+    # Finality proof for the update header
+    finality_header: BeaconBlockHeader
+    finality_branch: Vector[Bytes32, floorlog2(FINALIZED_ROOT_INDEX)]
+    # Sync committee aggregate signature
+    sync_committee_bits: Bitvector[SYNC_COMMITTEE_SIZE]
+    sync_committee_signature: BLSSignature
+    # Fork version for the aggregate signature
+    fork_version: Version
+
+
 @dataclass(eq=True, frozen=True)
 class LatestMessage(object):
     epoch: Epoch
@@ -462,6 +528,12 @@ class Store(object):
     block_states: Dict[Root, BeaconState] = field(default_factory=dict)
     checkpoint_states: Dict[Checkpoint, BeaconState] = field(default_factory=dict)
     latest_messages: Dict[ValidatorIndex, LatestMessage] = field(default_factory=dict)
+
+
+@dataclass
+class LightClientStore(object):
+    snapshot: LightClientSnapshot
+    valid_updates: Set[LightClientUpdate]
 
 
 def integer_squareroot(n: uint64) -> uint64:
@@ -665,7 +737,7 @@ def compute_domain(domain_type: DomainType, fork_version: Version=None, genesis_
     Return the domain for the ``domain_type`` and ``fork_version``.
     """
     if fork_version is None:
-        fork_version = GENESIS_FORK_VERSION
+        fork_version = config.GENESIS_FORK_VERSION
     if genesis_validators_root is None:
         genesis_validators_root = Root()  # all bytes zero by default
     fork_data_root = compute_fork_data_root(fork_version, genesis_validators_root)
@@ -731,7 +803,7 @@ def get_validator_churn_limit(state: BeaconState) -> uint64:
     Return the validator churn limit for the current epoch.
     """
     active_validator_indices = get_active_validator_indices(state, get_current_epoch(state))
-    return max(MIN_PER_EPOCH_CHURN_LIMIT, uint64(len(active_validator_indices)) // CHURN_LIMIT_QUOTIENT)
+    return max(config.MIN_PER_EPOCH_CHURN_LIMIT, uint64(len(active_validator_indices)) // config.CHURN_LIMIT_QUOTIENT)
 
 
 def get_seed(state: BeaconState, epoch: Epoch, domain_type: DomainType) -> Bytes32:
@@ -857,7 +929,7 @@ def initiate_validator_exit(state: BeaconState, index: ValidatorIndex) -> None:
 
     # Set validator exit epoch and withdrawable epoch
     validator.exit_epoch = exit_queue_epoch
-    validator.withdrawable_epoch = Epoch(validator.exit_epoch + MIN_VALIDATOR_WITHDRAWABILITY_DELAY)
+    validator.withdrawable_epoch = Epoch(validator.exit_epoch + config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY)
 
 
 def slash_validator(state: BeaconState,
@@ -888,12 +960,12 @@ def initialize_beacon_state_from_eth1(eth1_block_hash: Bytes32,
                                       eth1_timestamp: uint64,
                                       deposits: Sequence[Deposit]) -> BeaconState:
     fork = Fork(
-        previous_version=GENESIS_FORK_VERSION,
-        current_version=ALTAIR_FORK_VERSION,  # [Modified in Altair]
+        previous_version=config.GENESIS_FORK_VERSION,
+        current_version=config.ALTAIR_FORK_VERSION,  # [Modified in Altair]
         epoch=GENESIS_EPOCH,
     )
     state = BeaconState(
-        genesis_time=eth1_timestamp + GENESIS_DELAY,
+        genesis_time=eth1_timestamp + config.GENESIS_DELAY,
         fork=fork,
         eth1_data=Eth1Data(block_hash=eth1_block_hash, deposit_count=uint64(len(deposits))),
         latest_block_header=BeaconBlockHeader(body_root=hash_tree_root(BeaconBlockBody())),
@@ -927,9 +999,9 @@ def initialize_beacon_state_from_eth1(eth1_block_hash: Bytes32,
 
 
 def is_valid_genesis_state(state: BeaconState) -> bool:
-    if state.genesis_time < MIN_GENESIS_TIME:
+    if state.genesis_time < config.MIN_GENESIS_TIME:
         return False
-    if len(get_active_validator_indices(state, GENESIS_EPOCH)) < MIN_GENESIS_ACTIVE_VALIDATOR_COUNT:
+    if len(get_active_validator_indices(state, GENESIS_EPOCH)) < config.MIN_GENESIS_ACTIVE_VALIDATOR_COUNT:
         return False
     return True
 
@@ -1080,10 +1152,6 @@ def weigh_justification_and_finalization(state: BeaconState,
 def get_base_reward(state: BeaconState, index: ValidatorIndex) -> Gwei:
     """
     Return the base reward for the validator defined by ``index`` with respect to the current ``state``.
-
-    Note: An optimally performing validator can earn one base reward per epoch over a long time horizon.
-    This takes into account both per-epoch (e.g. attestation) and intermittent duties (e.g. block proposal
-    and sync committees).
     """
     increments = state.validators[index].effective_balance // EFFECTIVE_BALANCE_INCREMENT
     return Gwei(increments * get_base_reward_per_increment(state))
@@ -1190,7 +1258,7 @@ def get_inactivity_penalty_deltas(state: BeaconState) -> Tuple[Sequence[Gwei], S
     for index in get_eligible_validator_indices(state):
         if index not in matching_target_indices:
             penalty_numerator = state.validators[index].effective_balance * state.inactivity_scores[index]
-            penalty_denominator = INACTIVITY_SCORE_BIAS * INACTIVITY_PENALTY_QUOTIENT_ALTAIR
+            penalty_denominator = config.INACTIVITY_SCORE_BIAS * INACTIVITY_PENALTY_QUOTIENT_ALTAIR
             penalties[index] += Gwei(penalty_numerator // penalty_denominator)
     return rewards, penalties
 
@@ -1237,7 +1305,10 @@ def process_registry_updates(state: BeaconState) -> None:
         if is_eligible_for_activation_queue(validator):
             validator.activation_eligibility_epoch = get_current_epoch(state) + 1
 
-        if is_active_validator(validator, get_current_epoch(state)) and validator.effective_balance <= EJECTION_BALANCE:
+        if (
+            is_active_validator(validator, get_current_epoch(state))
+            and validator.effective_balance <= config.EJECTION_BALANCE
+        ):
             initiate_validator_exit(state, ValidatorIndex(index))
 
     # Queue validators eligible for activation and not yet dequeued for activation
@@ -1317,7 +1388,7 @@ def process_block(state: BeaconState, block: BeaconBlock) -> None:
     process_randao(state, block.body)
     process_eth1_data(state, block.body)
     process_operations(state, block.body)  # [Modified in Altair]
-    process_sync_committee(state, block.body.sync_aggregate)  # [New in Altair]
+    process_sync_aggregate(state, block.body.sync_aggregate)  # [New in Altair]
 
 
 def process_block_header(state: BeaconState, block: BeaconBlock) -> None:
@@ -1348,7 +1419,7 @@ def process_randao(state: BeaconState, body: BeaconBlockBody) -> None:
     # Verify RANDAO reveal
     proposer = state.validators[get_beacon_proposer_index(state)]
     signing_root = compute_signing_root(epoch, get_domain(state, DOMAIN_RANDAO))
-    assert bls.Verify(proposer.pubkey, signing_root, body.randao_reveal)
+    # assert bls.Verify(proposer.pubkey, signing_root, body.randao_reveal)
     # Mix in RANDAO reveal
     mix = xor(get_randao_mix(state, epoch), hash(body.randao_reveal))
     state.randao_mixes[epoch % EPOCHS_PER_HISTORICAL_VECTOR] = mix
@@ -1427,7 +1498,7 @@ def process_attestation(state: BeaconState, attestation: Attestation) -> None:
     participation_flag_indices = get_attestation_participation_flag_indices(state, data, state.slot - data.slot)
 
     # Verify signature
-    assert is_valid_indexed_attestation(state, get_indexed_attestation(state, attestation))
+    # assert is_valid_indexed_attestation(state, get_indexed_attestation(state, attestation))
 
     # Update epoch participation flags
     if data.target.epoch == get_current_epoch(state):
@@ -1512,7 +1583,7 @@ def process_voluntary_exit(state: BeaconState, signed_voluntary_exit: SignedVolu
     # Exits must specify an epoch when they become valid; they are not valid before then
     assert get_current_epoch(state) >= voluntary_exit.epoch
     # Verify the validator has been active long enough
-    assert get_current_epoch(state) >= validator.activation_epoch + SHARD_COMMITTEE_PERIOD
+    assert get_current_epoch(state) >= validator.activation_epoch + config.SHARD_COMMITTEE_PERIOD
     # Verify signature
     domain = get_domain(state, DOMAIN_VOLUNTARY_EXIT, voluntary_exit.epoch)
     signing_root = compute_signing_root(voluntary_exit, domain)
@@ -1528,7 +1599,7 @@ def get_forkchoice_store(anchor_state: BeaconState, anchor_block: BeaconBlock) -
     justified_checkpoint = Checkpoint(epoch=anchor_epoch, root=anchor_root)
     finalized_checkpoint = Checkpoint(epoch=anchor_epoch, root=anchor_root)
     return Store(
-        time=uint64(anchor_state.genesis_time + SECONDS_PER_SLOT * anchor_state.slot),
+        time=uint64(anchor_state.genesis_time + config.SECONDS_PER_SLOT * anchor_state.slot),
         genesis_time=anchor_state.genesis_time,
         justified_checkpoint=justified_checkpoint,
         finalized_checkpoint=finalized_checkpoint,
@@ -1540,7 +1611,7 @@ def get_forkchoice_store(anchor_state: BeaconState, anchor_block: BeaconBlock) -
 
 
 def get_slots_since_genesis(store: Store) -> int:
-    return (store.time - store.genesis_time) // SECONDS_PER_SLOT
+    return (store.time - store.genesis_time) // config.SECONDS_PER_SLOT
 
 
 def get_current_slot(store: Store) -> Slot:
@@ -1778,7 +1849,7 @@ def on_attestation(store: Store, attestation: Attestation) -> None:
     # Get state at the `target` to fully validate attestation
     target_state = store.checkpoint_states[attestation.data.target]
     indexed_attestation = get_indexed_attestation(target_state, attestation)
-    assert is_valid_indexed_attestation(target_state, indexed_attestation)
+    # assert is_valid_indexed_attestation(target_state, indexed_attestation)
 
     # Update latest messages for attesting indices
     update_latest_messages(store, indexed_attestation.attesting_indices, attestation)
@@ -1825,7 +1896,7 @@ def get_epoch_signature(state: BeaconState, block: BeaconBlock, privkey: int) ->
 
 
 def compute_time_at_slot(state: BeaconState, slot: Slot) -> uint64:
-    return uint64(state.genesis_time + slot * SECONDS_PER_SLOT)
+    return uint64(state.genesis_time + slot * config.SECONDS_PER_SLOT)
 
 
 def voting_period_start_time(state: BeaconState) -> uint64:
@@ -1835,8 +1906,8 @@ def voting_period_start_time(state: BeaconState) -> uint64:
 
 def is_candidate_block(block: Eth1Block, period_start: uint64) -> bool:
     return (
-        block.timestamp + SECONDS_PER_ETH1_BLOCK * ETH1_FOLLOW_DISTANCE <= period_start
-        and block.timestamp + SECONDS_PER_ETH1_BLOCK * ETH1_FOLLOW_DISTANCE * 2 >= period_start
+        block.timestamp + config.SECONDS_PER_ETH1_BLOCK * config.ETH1_FOLLOW_DISTANCE <= period_start
+        and block.timestamp + config.SECONDS_PER_ETH1_BLOCK * config.ETH1_FOLLOW_DISTANCE * 2 >= period_start
     )
 
 
@@ -1934,14 +2005,48 @@ def get_aggregate_and_proof_signature(state: BeaconState,
     return bls.Sign(privkey, signing_root)
 
 
-def eth2_fast_aggregate_verify(pubkeys: Sequence[BLSPubkey], message: Bytes32, signature: BLSSignature) -> bool:
+def compute_weak_subjectivity_period(state: BeaconState) -> uint64:
     """
-    Wrapper to ``bls.FastAggregateVerify`` accepting the ``G2_POINT_AT_INFINITY`` signature when ``pubkeys`` is empty.
+    Returns the weak subjectivity period for the current ``state``.
+    This computation takes into account the effect of:
+        - validator set churn (bounded by ``get_validator_churn_limit()`` per epoch), and
+        - validator balance top-ups (bounded by ``MAX_DEPOSITS * SLOTS_PER_EPOCH`` per epoch).
+    A detailed calculation can be found at:
+    https://github.com/runtimeverification/beacon-chain-verification/blob/master/weak-subjectivity/weak-subjectivity-analysis.pdf
     """
-    # if len(pubkeys) == 0 and signature == G2_POINT_AT_INFINITY:
-    #     return True
-    # return bls.FastAggregateVerify(pubkeys, message, signature)
-    return True
+    ws_period = config.MIN_VALIDATOR_WITHDRAWABILITY_DELAY
+    N = len(get_active_validator_indices(state, get_current_epoch(state)))
+    t = get_total_active_balance(state) // N // ETH_TO_GWEI
+    T = MAX_EFFECTIVE_BALANCE // ETH_TO_GWEI
+    delta = get_validator_churn_limit(state)
+    Delta = MAX_DEPOSITS * SLOTS_PER_EPOCH
+    D = SAFETY_DECAY
+
+    if T * (200 + 3 * D) < t * (200 + 12 * D):
+        epochs_for_validator_set_churn = (
+            N * (t * (200 + 12 * D) - T * (200 + 3 * D)) // (600 * delta * (2 * t + T))
+        )
+        epochs_for_balance_top_ups = (
+            N * (200 + 3 * D) // (600 * Delta)
+        )
+        ws_period += max(epochs_for_validator_set_churn, epochs_for_balance_top_ups)
+    else:
+        ws_period += (
+            3 * N * D * t // (200 * Delta * (T - t))
+        )
+
+    return ws_period
+
+
+def is_within_weak_subjectivity_period(store: Store, ws_state: BeaconState, ws_checkpoint: Checkpoint) -> bool:
+    # Clients may choose to validate the input state against the input Weak Subjectivity Checkpoint
+    assert ws_state.latest_block_header.state_root == ws_checkpoint.root
+    assert compute_epoch_at_slot(ws_state.slot) == ws_checkpoint.epoch
+
+    ws_period = compute_weak_subjectivity_period(ws_state)
+    ws_state_epoch = compute_epoch_at_slot(ws_state.slot)
+    current_epoch = compute_epoch_at_slot(get_current_slot(store))
+    return current_epoch <= ws_state_epoch + ws_period
 
 
 def add_flag(flags: ParticipationFlags, flag_index: int) -> ParticipationFlags:
@@ -1962,10 +2067,7 @@ def has_flag(flags: ParticipationFlags, flag_index: int) -> bool:
 
 def get_next_sync_committee_indices(state: BeaconState) -> Sequence[ValidatorIndex]:
     """
-    Return the sequence of sync committee indices (which may include duplicate indices)
-    for the next sync committee, given a ``state`` at a sync committee period boundary.
-
-    Note: Committee can contain duplicate indices for small validator sets (< SYNC_COMMITTEE_SIZE + 128)
+    Return the sync committee indices, with possible duplicates, for the next sync committee.
     """
     epoch = Epoch(get_current_epoch(state) + 1)
 
@@ -1988,23 +2090,12 @@ def get_next_sync_committee_indices(state: BeaconState) -> Sequence[ValidatorInd
 
 def get_next_sync_committee(state: BeaconState) -> SyncCommittee:
     """
-    Return the *next* sync committee for a given ``state``.
-
-    ``SyncCommittee`` contains an aggregate pubkey that enables
-    resource-constrained clients to save some computation when verifying
-    the sync committee's signature.
-
-    ``SyncCommittee`` can also contain duplicate pubkeys, when ``get_next_sync_committee_indices``
-    returns duplicate indices. Implementations must take care when handling
-    optimizations relating to aggregation and verification in the presence of duplicates.
-
-    Note: This function should only be called at sync committee period boundaries by ``process_sync_committee_updates``
-    as ``get_next_sync_committee_indices`` is not stable within a given period.
+    Return the next sync committee, with possible pubkey duplicates.
     """
     indices = get_next_sync_committee_indices(state)
     pubkeys = [state.validators[index].pubkey for index in indices]
-    aggregate_pubkey = bls.AggregatePKs(pubkeys)
-    return SyncCommittee(pubkeys=pubkeys, aggregate_pubkey=aggregate_pubkey)
+    # aggregate_pubkey = eth2_aggregate_pubkeys(pubkeys)
+    return SyncCommittee(pubkeys=pubkeys, aggregate_pubkey=BLSPubkey())
 
 
 def get_base_reward_per_increment(state: BeaconState) -> Gwei:
@@ -2076,14 +2167,14 @@ def get_flag_index_deltas(state: BeaconState, flag_index: int) -> Tuple[Sequence
     return rewards, penalties
 
 
-def process_sync_committee(state: BeaconState, aggregate: SyncAggregate) -> None:
+def process_sync_aggregate(state: BeaconState, sync_aggregate: SyncAggregate) -> None:
     # Verify sync committee aggregate signature signing over the previous slot block root
-    committee_pubkeys = state.current_sync_committee.pubkeys
-    participant_pubkeys = [pubkey for pubkey, bit in zip(committee_pubkeys, aggregate.sync_committee_bits) if bit]
-    previous_slot = max(state.slot, Slot(1)) - Slot(1)
-    domain = get_domain(state, DOMAIN_SYNC_COMMITTEE, compute_epoch_at_slot(previous_slot))
-    signing_root = compute_signing_root(get_block_root_at_slot(state, previous_slot), domain)
-    assert eth2_fast_aggregate_verify(participant_pubkeys, signing_root, aggregate.sync_committee_signature)
+    # committee_pubkeys = state.current_sync_committee.pubkeys
+    # participant_pubkeys = [pubkey for pubkey, bit in zip(committee_pubkeys, sync_aggregate.sync_committee_bits) if bit]
+    # previous_slot = max(state.slot, Slot(1)) - Slot(1)
+    # domain = get_domain(state, DOMAIN_SYNC_COMMITTEE, compute_epoch_at_slot(previous_slot))
+    # signing_root = compute_signing_root(get_block_root_at_slot(state, previous_slot), domain)
+    # assert eth2_fast_aggregate_verify(participant_pubkeys, signing_root, sync_aggregate.sync_committee_signature)
 
     # Compute participant and proposer rewards
     total_active_increments = get_total_active_balance(state) // EFFECTIVE_BALANCE_INCREMENT
@@ -2095,7 +2186,7 @@ def process_sync_committee(state: BeaconState, aggregate: SyncAggregate) -> None
     # Apply participant and proposer rewards
     all_pubkeys = [v.pubkey for v in state.validators]
     committee_indices = [ValidatorIndex(all_pubkeys.index(pubkey)) for pubkey in state.current_sync_committee.pubkeys]
-    for participant_index, participation_bit in zip(committee_indices, aggregate.sync_committee_bits):
+    for participant_index, participation_bit in zip(committee_indices, sync_aggregate.sync_committee_bits):
         if participation_bit:
             increase_balance(state, participant_index, participant_reward)
             increase_balance(state, get_beacon_proposer_index(state), proposer_reward)
@@ -2104,19 +2195,19 @@ def process_sync_committee(state: BeaconState, aggregate: SyncAggregate) -> None
 
 
 def process_inactivity_updates(state: BeaconState) -> None:
-    # Score updates based on previous epoch participation, skip genesis epoch
+    # Skip the genesis epoch as score updates are based on the previous epoch participation
     if get_current_epoch(state) == GENESIS_EPOCH:
         return
 
     for index in get_eligible_validator_indices(state):
-        # Increase inactivity score of inactive validators
+        # Increase the inactivity score of inactive validators
         if index in get_unslashed_participating_indices(state, TIMELY_TARGET_FLAG_INDEX, get_previous_epoch(state)):
             state.inactivity_scores[index] -= min(1, state.inactivity_scores[index])
         else:
-            state.inactivity_scores[index] += INACTIVITY_SCORE_BIAS
-        # Decrease the score of all validators for forgiveness when not during a leak
+            state.inactivity_scores[index] += config.INACTIVITY_SCORE_BIAS
+        # Decrease the inactivity score of all eligible validators during a leak-free epoch
         if not is_in_inactivity_leak(state):
-            state.inactivity_scores[index] -= min(INACTIVITY_SCORE_RECOVERY_RATE, state.inactivity_scores[index])
+            state.inactivity_scores[index] -= min(config.INACTIVITY_SCORE_RECOVERY_RATE, state.inactivity_scores[index])
 
 
 def process_participation_flag_updates(state: BeaconState) -> None:
@@ -2129,6 +2220,82 @@ def process_sync_committee_updates(state: BeaconState) -> None:
     if next_epoch % EPOCHS_PER_SYNC_COMMITTEE_PERIOD == 0:
         state.current_sync_committee = state.next_sync_committee
         state.next_sync_committee = get_next_sync_committee(state)
+
+
+def eth2_aggregate_pubkeys(pubkeys: Sequence[BLSPubkey]) -> BLSPubkey:
+    return bls.AggregatePKs(pubkeys)
+
+
+def eth2_fast_aggregate_verify(pubkeys: Sequence[BLSPubkey], message: Bytes32, signature: BLSSignature) -> bool:
+    """
+    Wrapper to ``bls.FastAggregateVerify`` accepting the ``G2_POINT_AT_INFINITY`` signature when ``pubkeys`` is empty.
+    """
+    if len(pubkeys) == 0 and signature == G2_POINT_AT_INFINITY:
+        return True
+    return bls.FastAggregateVerify(pubkeys, message, signature)
+
+
+def translate_participation(state: BeaconState, pending_attestations: Sequence[PendingAttestation]) -> None:
+    for attestation in pending_attestations:
+        data = attestation.data
+        inclusion_delay = attestation.inclusion_delay
+        # Translate attestation inclusion info to flag indices
+        participation_flag_indices = get_attestation_participation_flag_indices(state, data, inclusion_delay)
+
+        # Apply flags to all attesting validators
+        epoch_participation = state.previous_epoch_participation
+        for index in get_attesting_indices(state, data, attestation.aggregation_bits):
+            for flag_index in participation_flag_indices:
+                epoch_participation[index] = add_flag(epoch_participation[index], flag_index)
+
+
+def upgrade_to_altair(pre: BeaconState) -> BeaconState:
+    epoch = get_current_epoch(pre)
+    post = BeaconState(
+        # Versioning
+        genesis_time=pre.genesis_time,
+        genesis_validators_root=pre.genesis_validators_root,
+        slot=pre.slot,
+        fork=Fork(
+            previous_version=pre.fork.current_version,
+            current_version=config.ALTAIR_FORK_VERSION,
+            epoch=epoch,
+        ),
+        # History
+        latest_block_header=pre.latest_block_header,
+        block_roots=pre.block_roots,
+        state_roots=pre.state_roots,
+        historical_roots=pre.historical_roots,
+        # Eth1
+        eth1_data=pre.eth1_data,
+        eth1_data_votes=pre.eth1_data_votes,
+        eth1_deposit_index=pre.eth1_deposit_index,
+        # Registry
+        validators=pre.validators,
+        balances=pre.balances,
+        # Randomness
+        randao_mixes=pre.randao_mixes,
+        # Slashings
+        slashings=pre.slashings,
+        # Participation
+        previous_epoch_participation=[ParticipationFlags(0b0000_0000) for _ in range(len(pre.validators))],
+        current_epoch_participation=[ParticipationFlags(0b0000_0000) for _ in range(len(pre.validators))],
+        # Finality
+        justification_bits=pre.justification_bits,
+        previous_justified_checkpoint=pre.previous_justified_checkpoint,
+        current_justified_checkpoint=pre.current_justified_checkpoint,
+        finalized_checkpoint=pre.finalized_checkpoint,
+        # Inactivity
+        inactivity_scores=[uint64(0) for _ in range(len(pre.validators))],
+    )
+    # Fill in previous epoch participation from the pre state's pending attestations
+    translate_participation(post, pre.previous_epoch_attestations)
+
+    # Fill in sync committees
+    # Note: A duplicate committee is assigned for the current and next committee at the fork boundary
+    post.current_sync_committee = get_next_sync_committee(post)
+    post.next_sync_committee = get_next_sync_committee(post)
+    return post
 
 
 def compute_sync_committee_period(epoch: Epoch) -> uint64:
@@ -2155,14 +2322,13 @@ def process_sync_committee_contributions(block: BeaconBlock,
                                          contributions: Set[SyncCommitteeContribution]) -> None:
     sync_aggregate = SyncAggregate()
     signatures = []
+    sync_subcommittee_size = SYNC_COMMITTEE_SIZE // SYNC_COMMITTEE_SUBNET_COUNT
 
     for contribution in contributions:
         subcommittee_index = contribution.subcommittee_index
-        subcommittee_size = SYNC_COMMITTEE_SIZE // SYNC_COMMITTEE_SUBNET_COUNT
-        for index in range(subcommittee_size):
-            participated = contribution.aggregation_bits[index]
+        for index, participated in enumerate(contribution.aggregation_bits):
             if participated:
-                participant_index = subcommittee_size * subcommittee_index + index
+                participant_index = sync_subcommittee_size * subcommittee_index + index
                 sync_aggregate.sync_committee_bits[participant_index] = True
         signatures.append(contribution.signature)
 
@@ -2171,16 +2337,21 @@ def process_sync_committee_contributions(block: BeaconBlock,
     block.body.sync_aggregate = sync_aggregate
 
 
-def get_sync_committee_signature(state: BeaconState,
-                                 block_root: Root,
-                                 validator_index: ValidatorIndex,
-                                 privkey: int) -> SyncCommitteeSignature:
+def get_sync_committee_message(state: BeaconState,
+                               block_root: Root,
+                               validator_index: ValidatorIndex,
+                               privkey: int) -> SyncCommitteeMessage:
     epoch = get_current_epoch(state)
     domain = get_domain(state, DOMAIN_SYNC_COMMITTEE, epoch)
     signing_root = compute_signing_root(block_root, domain)
     signature = bls.Sign(privkey, signing_root)
 
-    return SyncCommitteeSignature(slot=state.slot, validator_index=validator_index, signature=signature)
+    return SyncCommitteeMessage(
+        slot=state.slot,
+        beacon_block_root=block_root,
+        validator_index=validator_index,
+        signature=signature,
+    )
 
 
 def compute_subnets_for_sync_committee(state: BeaconState, validator_index: ValidatorIndex) -> Set[uint64]:
@@ -2242,67 +2413,103 @@ def get_contribution_and_proof_signature(state: BeaconState,
     return bls.Sign(privkey, signing_root)
 
 
-def translate_participation(state: BeaconState, pending_attestations: Sequence[PendingAttestation]) -> None:
-    for attestation in pending_attestations:
-        data = attestation.data
-        inclusion_delay = attestation.inclusion_delay
-        # Translate attestation inclusion info to flag indices
-        participation_flag_indices = get_attestation_participation_flag_indices(state, data, inclusion_delay)
+def get_sync_subcommittee_pubkeys(state: BeaconState, subcommittee_index: uint64) -> Sequence[BLSPubkey]:
+    # Committees assigned to `slot` sign for `slot - 1`
+    # This creates the exceptional logic below when transitioning between sync committee periods
+    next_slot_epoch = compute_epoch_at_slot(Slot(state.slot + 1))
+    if compute_sync_committee_period(get_current_epoch(state)) == compute_sync_committee_period(next_slot_epoch):
+        sync_committee = state.current_sync_committee
+    else:
+        sync_committee = state.next_sync_committee
 
-        # Apply flags to all attesting validators
-        epoch_participation = state.previous_epoch_participation
-        for index in get_attesting_indices(state, data, attestation.aggregation_bits):
-            for flag_index in participation_flag_indices:
-                epoch_participation[index] = add_flag(epoch_participation[index], flag_index)
+    # Return pubkeys for the subcommittee index
+    sync_subcommittee_size = SYNC_COMMITTEE_SIZE // SYNC_COMMITTEE_SUBNET_COUNT
+    i = subcommittee_index * sync_subcommittee_size
+    return sync_committee.pubkeys[i:i + sync_subcommittee_size]
 
 
-def upgrade_to_altair(pre: BeaconState) -> BeaconState:
-    epoch = get_current_epoch(pre)
-    post = BeaconState(
-        # Versioning
-        genesis_time=pre.genesis_time,
-        genesis_validators_root=pre.genesis_validators_root,
-        slot=pre.slot,
-        fork=Fork(
-            previous_version=pre.fork.current_version,
-            current_version=ALTAIR_FORK_VERSION,
-            epoch=epoch,
-        ),
-        # History
-        latest_block_header=pre.latest_block_header,
-        block_roots=pre.block_roots,
-        state_roots=pre.state_roots,
-        historical_roots=pre.historical_roots,
-        # Eth1
-        eth1_data=pre.eth1_data,
-        eth1_data_votes=pre.eth1_data_votes,
-        eth1_deposit_index=pre.eth1_deposit_index,
-        # Registry
-        validators=pre.validators,
-        balances=pre.balances,
-        # Randomness
-        randao_mixes=pre.randao_mixes,
-        # Slashings
-        slashings=pre.slashings,
-        # Participation
-        previous_epoch_participation=[ParticipationFlags(0b0000_0000) for _ in range(len(pre.validators))],
-        current_epoch_participation=[ParticipationFlags(0b0000_0000) for _ in range(len(pre.validators))],
-        # Finality
-        justification_bits=pre.justification_bits,
-        previous_justified_checkpoint=pre.previous_justified_checkpoint,
-        current_justified_checkpoint=pre.current_justified_checkpoint,
-        finalized_checkpoint=pre.finalized_checkpoint,
-        # Inactivity
-        inactivity_scores=[uint64(0) for _ in range(len(pre.validators))],
-    )
-    # Fill in previous epoch participation from the pre state's pending attestations
-    translate_participation(post, pre.previous_epoch_attestations)
+def get_subtree_index(generalized_index: GeneralizedIndex) -> uint64:
+    return uint64(generalized_index % 2**(floorlog2(generalized_index)))
 
-    # Fill in sync committees
-    # Note: A duplicate committee is assigned for the current and next committee at the fork boundary
-    post.current_sync_committee = get_next_sync_committee(post)
-    post.next_sync_committee = get_next_sync_committee(post)
-    return post
+
+def validate_light_client_update(snapshot: LightClientSnapshot,
+                                 update: LightClientUpdate,
+                                 genesis_validators_root: Root) -> None:
+    # Verify update slot is larger than snapshot slot
+    assert update.header.slot > snapshot.header.slot
+
+    # Verify update does not skip a sync committee period
+    snapshot_period = compute_epoch_at_slot(snapshot.header.slot) // EPOCHS_PER_SYNC_COMMITTEE_PERIOD
+    update_period = compute_epoch_at_slot(update.header.slot) // EPOCHS_PER_SYNC_COMMITTEE_PERIOD
+    assert update_period in (snapshot_period, snapshot_period + 1)
+
+    # Verify update header root is the finalized root of the finality header, if specified
+    if update.finality_header == BeaconBlockHeader():
+        signed_header = update.header
+        assert update.finality_branch == [Bytes32() for _ in range(floorlog2(FINALIZED_ROOT_INDEX))]
+    else:
+        signed_header = update.finality_header
+        assert is_valid_merkle_branch(
+            leaf=hash_tree_root(update.header),
+            branch=update.finality_branch,
+            depth=floorlog2(FINALIZED_ROOT_INDEX),
+            index=get_subtree_index(FINALIZED_ROOT_INDEX),
+            root=update.finality_header.state_root,
+        )
+
+    # Verify update next sync committee if the update period incremented
+    if update_period == snapshot_period:
+        sync_committee = snapshot.current_sync_committee
+        assert update.next_sync_committee_branch == [Bytes32() for _ in range(floorlog2(NEXT_SYNC_COMMITTEE_INDEX))]
+    else:
+        sync_committee = snapshot.next_sync_committee
+        assert is_valid_merkle_branch(
+            leaf=hash_tree_root(update.next_sync_committee),
+            branch=update.next_sync_committee_branch,
+            depth=floorlog2(NEXT_SYNC_COMMITTEE_INDEX),
+            index=get_subtree_index(NEXT_SYNC_COMMITTEE_INDEX),
+            root=update.header.state_root,
+        )
+
+    # Verify sync committee has sufficient participants
+    assert sum(update.sync_committee_bits) >= MIN_SYNC_COMMITTEE_PARTICIPANTS
+
+    # Verify sync committee aggregate signature
+    participant_pubkeys = [pubkey for (bit, pubkey) in zip(update.sync_committee_bits, sync_committee.pubkeys) if bit]
+    domain = compute_domain(DOMAIN_SYNC_COMMITTEE, update.fork_version, genesis_validators_root)
+    signing_root = compute_signing_root(signed_header, domain)
+    assert bls.FastAggregateVerify(participant_pubkeys, signing_root, update.sync_committee_signature)
+
+
+def apply_light_client_update(snapshot: LightClientSnapshot, update: LightClientUpdate) -> None:
+    snapshot_period = compute_epoch_at_slot(snapshot.header.slot) // EPOCHS_PER_SYNC_COMMITTEE_PERIOD
+    update_period = compute_epoch_at_slot(update.header.slot) // EPOCHS_PER_SYNC_COMMITTEE_PERIOD
+    if update_period == snapshot_period + 1:
+        snapshot.current_sync_committee = snapshot.next_sync_committee
+        snapshot.next_sync_committee = update.next_sync_committee
+    snapshot.header = update.header
+
+
+def process_light_client_update(store: LightClientStore, update: LightClientUpdate, current_slot: Slot,
+                                genesis_validators_root: Root) -> None:
+    validate_light_client_update(store.snapshot, update, genesis_validators_root)
+    store.valid_updates.add(update)
+
+    update_timeout = SLOTS_PER_EPOCH * EPOCHS_PER_SYNC_COMMITTEE_PERIOD
+    if (
+        sum(update.sync_committee_bits) * 3 >= len(update.sync_committee_bits) * 2
+        and update.finality_header != BeaconBlockHeader()
+    ):
+        # Apply update if (1) 2/3 quorum is reached and (2) we have a finality proof.
+        # Note that (2) means that the current light client design needs finality.
+        # It may be changed to re-organizable light client design. See the on-going issue eth2.0-specs#2182.
+        apply_light_client_update(store.snapshot, update)
+        store.valid_updates = set()
+    elif current_slot > store.snapshot.header.slot + update_timeout:
+        # Forced best update when the update timeout has elapsed
+        apply_light_client_update(store.snapshot,
+                                  max(store.valid_updates, key=lambda update: sum(update.sync_committee_bits)))
+        store.valid_updates = set()
 
 
 def get_eth1_data(block: Eth1Block) -> Eth1Data:
@@ -2374,3 +2581,14 @@ get_attesting_indices = cache_this(
         state.validators.hash_tree_root(), data.hash_tree_root(), bits.hash_tree_root()
     ),
     _get_attesting_indices, lru_size=SLOTS_PER_EPOCH * MAX_COMMITTEES_PER_SLOT * 3)
+
+
+def get_generalized_index(ssz_class: Any, *path: Sequence[Union[int, SSZVariableName]]) -> GeneralizedIndex:
+    ssz_path = Path(ssz_class)
+    for item in path:
+        ssz_path = ssz_path / item
+    return GeneralizedIndex(ssz_path.gindex())
+
+
+assert FINALIZED_ROOT_INDEX == get_generalized_index(BeaconState, 'finalized_checkpoint', 'root')
+assert NEXT_SYNC_COMMITTEE_INDEX == get_generalized_index(BeaconState, 'next_sync_committee')
