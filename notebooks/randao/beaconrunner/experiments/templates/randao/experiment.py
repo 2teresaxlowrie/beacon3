@@ -18,14 +18,14 @@ scenarios = ["honest", "skip", "slashable"]
 randao_observers = {
     "current_epoch": randao_observers.current_epoch,
     "current_slot": randao_observers.current_slot,
-    "current_epoch_proposer_indices": randao_observers.get_current_proposer_indices,
-    "next_epoch_proposer_indices": randao_observers.get_next_proposer_indices,
-    "plus_2_epoch_proposer_indices": randao_observers.get_plus_2_epoch_proposer_indices,
+    "current_indices": randao_observers.get_current_proposer_indices,
+    "next_indices": randao_observers.get_next_proposer_indices,
+    "plus_2_indices": randao_observers.get_plus_2_epoch_proposer_indices,
     "balances": randao_observers.balances,
 }
 
 def create_initial_network(scenario):
-    num_validators = 20
+    num_validators = 12
 
     set_a = NetworkSet(validators=list(range(num_validators)))
     network_sets = list([set_a])

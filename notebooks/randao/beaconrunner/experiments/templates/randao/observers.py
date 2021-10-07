@@ -32,15 +32,15 @@ def get_epoch_proposers(validator, epochs_ahead=0):
 
 def get_current_proposer_indices(params, substep, state_history, previous_state, policy_input):
     current_epoch_proposers = get_epoch_proposers(validator=previous_state["network"].validators[0], epochs_ahead=0)
-    return ("current_epoch_proposer_indices", current_epoch_proposers)
+    return ("current_indices", current_epoch_proposers)
 
 def get_next_proposer_indices(params, substep, state_history, previous_state, policy_input):
     next_epoch_proposers = get_epoch_proposers(validator=previous_state["network"].validators[0], epochs_ahead=1)
-    return ("next_epoch_proposer_indices", next_epoch_proposers)
+    return ("next_indices", next_epoch_proposers)
 
 def get_plus_2_epoch_proposer_indices(params, substep, state_history, previous_state, policy_input):
     plus_2_epoch_proposers = get_epoch_proposers(validator=previous_state["network"].validators[0], epochs_ahead=2)
-    return ("plus_2_epoch_proposer_indices", plus_2_epoch_proposers)
+    return ("plus_2_indices", plus_2_epoch_proposers)
 
 def balances(params, substep, state_history, previous_state, policy_input):
     validators = previous_state["network"].validators

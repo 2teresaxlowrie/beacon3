@@ -17,7 +17,7 @@ handler.setFormatter(formatter)
 logger.addHandler(handler)
 
 
-def run(executable=experiment):
+def run(executable=experiment, drop_network=False):
     logging.info("Running experiment")
     start_time = time.time()
 
@@ -40,7 +40,7 @@ def run(executable=experiment):
     except:
         state_update_blocks = executable.model.state_update_blocks
 
-    df = post_process(df, state_update_blocks=state_update_blocks, parameters=parameters)
+    df = post_process(df, state_update_blocks=state_update_blocks, parameters=parameters, drop_network=drop_network)
 
     post_processing_duration = time.time() - start_time - experiment_duration
     logging.info(f"Post-processing complete in {post_processing_duration} seconds")
